@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VALORANT Gun Sound Guesser</title>
+
+    <style>
+        :root {
+            /* Cloud9-ish blues */
+            --c9Blue: #00A3FF;
+            --c9Blue2: #3BC7FF;
+            --navy: #071225;
+            --navy2: #0B1B35;
+
+            --panel: rgba(255, 255, 255, .10);
+            --panel2: rgba(255, 255, 255, .06);
+            --border: rgba(255, 255, 255, .16);
+            --ink: #EAF3FF;
+            --muted: rgba(234, 243, 255, .75);
+            --shadow: 0 18px 45px rgba(0, 0, 0, .35);
+            --shadow2: 0 10px 26px rgba(0, 0, 0, .22);
+
+            --good: #2bd4a5;
+            --bad: #ff5c7a;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--ink);
+            background:
+                radial-gradient(900px 420px at 15% 15%, rgba(0, 163, 255, .28), transparent 60%),
+                radial-gradient(900px 420px at 85% 15%, rgba(59, 199, 255, .18), transparent 60%),
+                linear-gradient(180deg, var(--navy), var(--navy2));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .wrap {
+            width: min(980px, 100%);
+            display: grid;
+            grid-template-columns: 1.4fr .6fr;
+            gap: 18px;
+        }
+
+        @media (max-width: 900px) {
+            .wrap {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: linear-gradient(180deg, var(--panel), var(--panel2));
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            position: relative;
+            backdrop-filter: blur(8px);
+        }
+
+        .main {
+            padding: 18px 18px 14px;
+        }
+
+        .topHud {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand .title {
+            font-weight: 1000;
+            letter-spacing: .6px;
+            font-size: 24px;
+            text-transform: uppercase;
+            line-height: 1.0;
+        }
+
+        .brand .sub {
+            font-weight: 700;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .pillRow {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .pill {
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 999px;
+            padding: 10px 12px;
+            box-shadow: var(--shadow2);
+            min-width: 118px;
+            text-align: center;
+        }
+
+        .pill .k {
+            font-size: 11px;
+            font-weight: 1000;
+            letter-spacing: .5px;
+            opacity: .85;
+        }
+
+        .pill .v {
+            font-size: 18px;
+            font-weight: 1000;
+            margin-top: 1px;
+            color: #FFFFFF;
+        }
+
+        .playArea {
+            background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .03));
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 18px;
+            padding: 16px;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+            min-height: 390px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            position: relative;
+        }
+
+        /* VISUALIZER */
+        #vizWrap {
+            width: 100%;
+            display: none;
+            /* only while sound playing */
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .vizLabel {
+            font-weight: 1000;
+            letter-spacing: .4px;
+            font-size: 13px;
+            text-transform: uppercase;
+            opacity: .9;
+            color: rgba(255, 255, 255, .9);
+        }
+
+        canvas {
+            width: 100%;
+            height: 160px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .14);
+            box-shadow: var(--shadow2);
+        }
+
+        /* QUESTION UI (only after sound ends) */
+        #questionWrap {
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .qTop {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .qPrompt {
+            font-weight: 1000;
+            font-size: 14px;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, .92);
+        }
+
+        .qTimer {
+            font-weight: 1000;
+            font-size: 18px;
+            background: rgba(0, 163, 255, .14);
+            border: 1px solid rgba(0, 163, 255, .38);
+            border-radius: 999px;
+            padding: 8px 14px;
+            box-shadow: var(--shadow2);
+            min-width: 90px;
+            text-align: center;
+            color: #EAF3FF;
+        }
+
+        .answers {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 520px) {
+            .answers {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        button {
+            border: 1px solid rgba(255, 255, 255, .16);
+            background: rgba(255, 255, 255, .06);
+            color: var(--ink);
+            border-radius: 18px;
+            padding: 16px 16px;
+            cursor: pointer;
+            font-weight: 1000;
+            letter-spacing: .25px;
+            box-shadow: var(--shadow2);
+            transition: transform .06s ease, filter .15s ease, background .15s ease, border-color .15s ease;
+            user-select: none;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            filter: brightness(1.06);
+            border-color: rgba(255, 255, 255, .26);
+        }
+
+        button:active {
+            transform: scale(.985);
+        }
+
+        button:disabled {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
+        .btnRow {
+            width: 100%;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+
+        .btnPrimary {
+            background: rgba(0, 163, 255, .18);
+            border-color: rgba(0, 163, 255, .42);
+        }
+
+        .btnQuit {
+            background: rgba(255, 92, 122, .14);
+            border-color: rgba(255, 92, 122, .38);
+        }
+
+        .toast {
+            width: 100%;
+            min-height: 22px;
+            font-weight: 1000;
+            letter-spacing: .2px;
+            text-align: center;
+            opacity: .9;
+            color: rgba(255, 255, 255, .85);
+        }
+
+        .toast.good {
+            color: #2bd4a5;
+        }
+
+        .toast.bad {
+            color: #ff5c7a;
+        }
+
+        /* LEADERBOARD */
+        .side {
+            padding: 18px;
+        }
+
+        .side h2 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            font-weight: 1000;
+            color: rgba(255, 255, 255, .9);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow2);
+        }
+
+        th,
+        td {
+            padding: 10px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, .08);
+            font-weight: 1000;
+            font-size: 13px;
+            color: rgba(255, 255, 255, .9);
+        }
+
+        th {
+            text-transform: uppercase;
+            font-size: 11px;
+            opacity: .8;
+            letter-spacing: .5px;
+            background: rgba(255, 255, 255, .05);
+        }
+
+        td.right,
+        th.right {
+            text-align: right;
+        }
+
+        .muted {
+            opacity: .6;
+        }
+
+        /* OVERLAYS */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 22px;
+            background: rgba(0, 0, 0, .45);
+            backdrop-filter: blur(6px);
+        }
+
+        .modal {
+            width: min(520px, 100%);
+            padding: 18px;
+        }
+
+        .startBox {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .bigTitle {
+            font-size: 34px;
+            font-weight: 1000;
+            letter-spacing: .9px;
+            text-transform: uppercase;
+            line-height: 1.05;
+            color: #fff;
+        }
+
+        .bigHint {
+            font-weight: 800;
+            opacity: .85;
+            line-height: 1.4;
+            font-size: 14px;
+            color: rgba(255, 255, 255, .75);
+        }
+
+        .countNum {
+            font-size: 96px;
+            font-weight: 1000;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            text-shadow: 0 10px 0 rgba(0, 0, 0, .20);
+            animation: pop .65s ease;
+            color: #fff;
+        }
+
+        @keyframes pop {
+            0% {
+                transform: scale(.65);
+                opacity: .25;
+            }
+
+            60% {
+                transform: scale(1.10);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.0);
+                opacity: 1;
+            }
+        }
+
+        .endTitle {
+            font-weight: 1000;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin: 0 0 6px;
+            font-size: 14px;
+            color: #fff;
+        }
+
+        .endScore {
+            font-size: 48px;
+            font-weight: 1000;
+            margin: 0;
+            letter-spacing: .4px;
+            color: #fff;
+        }
+
+        .endMeta {
+            font-weight: 900;
+            opacity: .8;
+            margin-top: 6px;
+            line-height: 1.4;
+            color: rgba(255, 255, 255, .75);
+        }
+
+        input {
+            width: 100%;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            background: rgba(255, 255, 255, .08);
+            color: #fff;
+            padding: 14px 14px;
+            font-weight: 1000;
+            text-transform: uppercase;
+            letter-spacing: .6px;
+            outline: none;
+            box-shadow: var(--shadow2);
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 12px;
+        }
+
+        .rankLine {
+            margin-top: 10px;
+            font-weight: 1000;
+            opacity: .9;
+            color: rgba(255, 255, 255, .85);
+        }
+
+        .debug {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, .7);
+            color: #0f0;
+            padding: 8px;
+            font-size: 11px;
+            font-family: monospace;
+            border-radius: 4px;
+            max-width: 200px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="debug" id="debug"></div>
+
+    <div class="wrap">
+        <!-- MAIN GAME -->
+        <div class="card">
+            <div class="main">
+                <div class="topHud">
+                    <div class="brand">
+                        <div class="title">VALORANT Gun Sound Guesser</div>
+                        <div class="sub">10 unique sounds per run • listen first • then guess </div>
+                    </div>
+
+                    <div class="pillRow">
+                        <div class="pill">
+                            <div class="k">ROUND</div>
+                            <div class="v" id="roundTime">—</div>
+                        </div>
+                        <div class="pill">
+                            <div class="k">SCORE</div>
+                            <div class="v" id="scoreV">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="playArea">
+                    <!-- START SCREEN -->
+                    <div id="startWrap" class="startBox">
+                        <div class="bigTitle">READY?</div>
+                        <div class="btnRow" style="justify-content:center;">
+                            <button class="btnPrimary" id="startBtn">START</button>
+                        </div>
+                    </div>
+
+                    <!-- COUNTDOWN SCREEN -->
+                    <div id="countdownWrap" style="display:none; flex-direction:column; align-items:center; gap:10px;">
+                        <div class="countNum" id="countNum">3</div>
+                        <div class="bigHint">GET READY…</div>
+                    </div>
+
+                    <!-- VISUALIZER (ONLY while playing) -->
+                    <div id="vizWrap">
+                        <div class="vizLabel" id="vizLabel">LISTEN…</div>
+                        <canvas id="viz" width="900" height="220"></canvas>
+                    </div>
+
+                    <!-- QUESTION UI (ONLY after sound ends) -->
+                    <div id="questionWrap">
+                        <div class="qTop">
+                            <div class="qPrompt">WHICH GUN WAS THAT?</div>
+                            <div class="qTimer" id="guessTime">4</div>
+                        </div>
+
+                        <div class="answers" id="answers"></div>
+
+                        <div class="btnRow">
+                            <button id="replayBtn">REPLAY SOUND</button>
+                            <button class="btnQuit" id="quitBtn">QUIT</button>
+                        </div>
+
+                        <div class="toast" id="toast"></div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- LEADERBOARD -->
+        <div class="card">
+            <div class="side">
+                <h2>Leaderboard (Local Top 10)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Initials</th>
+                            <th class="right">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lbBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- END MODAL -->
+    <div class="overlay" id="endOverlay">
+        <div class="card modal">
+            <div class="endTitle">Run Complete</div>
+            <p class="endScore" id="finalScore">0</p>
+            <div class="endMeta" id="finalMeta">—</div>
+
+            <div class="row">
+                <input id="initials" maxlength="3" placeholder="INITIALS" />
+                <button class="btnPrimary" id="saveBtn">SAVE</button>
+            </div>
+
+            <div class="rankLine" id="rankLine" style="display:none;">—</div>
+
+            <div class="btnRow" style="justify-content:flex-end; margin-top:12px;">
+                <button id="playAgainBtn" class="btnPrimary">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================
+           SETTINGS
+        ========================= */
+        const ROUND_SECONDS = 60;
+        const GUESS_SECONDS = 4;
+        const SOUNDS_PER_RUN = 10;
+        const DEBUG = false; // set to true to see debug info
+        const MAX_AUDIO_WAIT = 5000; // 5 second timeout for audio to start
+
+        /* =========================
+           AUDIO BANK (16 sounds)
+           MUST MATCH YOUR FILE NAMES
+        ========================= */
+        const gunSoundBank = [
+            { id: "ares", label: "Ares", file: "audio/ares.mp3" },
+            { id: "bucky", label: "Bucky", file: "audio/bucky.mp3" },
+            { id: "bulldog", label: "Bulldog", file: "audio/bulldog.mp3" },
+            { id: "classic", label: "Classic", file: "audio/classic.mp3" },
+            { id: "frenzy", label: "Frenzy", file: "audio/frenzy.mp3" },
+            { id: "ghost", label: "Ghost", file: "audio/ghost.mp3" },
+            { id: "judge", label: "Judge", file: "audio/judge.mp3" },
+            { id: "marshal", label: "Marshal", file: "audio/marshal.mp3" },
+            { id: "odin", label: "Odin", file: "audio/odin.mp3" },
+            { id: "operator", label: "Operator", file: "audio/operator.mp3" },
+            { id: "phantom", label: "Phantom", file: "audio/phantom.mp3" },
+            { id: "sheriff", label: "Sheriff", file: "audio/sheriff.mp3" },
+            { id: "shorty", label: "Shorty", file: "audio/shorty.mp3" },
+            { id: "spectre", label: "Spectre", file: "audio/spectre.mp3" },
+            { id: "stinger", label: "Stinger", file: "audio/stinger.mp3" },
+            { id: "vandal", label: "Vandal", file: "audio/vandal.mp3" },
+        ];
+
+        /* =========================
+           DOM
+        ========================= */
+        const roundTimeEl = document.getElementById("roundTime");
+        const scoreEl = document.getElementById("scoreV");
+
+        const startWrap = document.getElementById("startWrap");
+        const countdownWrap = document.getElementById("countdownWrap");
+        const countNumEl = document.getElementById("countNum");
+
+        const vizWrap = document.getElementById("vizWrap");
+        const vizLabel = document.getElementById("vizLabel");
+        const vizCanvas = document.getElementById("viz");
+        const vctx = vizCanvas.getContext("2d");
+
+        const questionWrap = document.getElementById("questionWrap");
+        const guessTimeEl = document.getElementById("guessTime");
+        const answersEl = document.getElementById("answers");
+        const replayBtn = document.getElementById("replayBtn");
+        const quitBtn = document.getElementById("quitBtn");
+        const toastEl = document.getElementById("toast");
+
+        const lbBody = document.getElementById("lbBody");
+
+        const endOverlay = document.getElementById("endOverlay");
+        const finalScoreEl = document.getElementById("finalScore");
+        const finalMetaEl = document.getElementById("finalMeta");
+        const initialsEl = document.getElementById("initials");
+        const saveBtn = document.getElementById("saveBtn");
+        const playAgainBtn = document.getElementById("playAgainBtn");
+        const rankLine = document.getElementById("rankLine");
+
+        const debugEl = document.getElementById("debug");
+
+        document.getElementById("startBtn").addEventListener("click", () => bootStart());
+
+        /* =========================
+           DEBUG HELPER
+        ========================= */
+        function debug(msg) {
+            if (!DEBUG) return;
+            debugEl.style.display = "block";
+            debugEl.textContent = msg;
+            console.log("[DEBUG]", msg);
+        }
+
+        /* =========================
+           LEADERBOARD (localStorage)
+        ========================= */
+        const LB_KEY = "valorant_gun_sound_lb_v3";
+
+        function loadLB() {
+            try {
+                const raw = localStorage.getItem(LB_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.filter(x => x && typeof x.initials === "string" && typeof x.score === "number");
+            } catch {
+                return [];
+            }
+        }
+        function saveLB(entries) { localStorage.setItem(LB_KEY, JSON.stringify(entries)); }
+        function renderLB() {
+            const entries = loadLB().slice().sort((a, b) => b.score - a.score || a.ts - b.ts);
+            lbBody.innerHTML = "";
+            for (let i = 0; i < 10; i++) {
+                const e = entries[i];
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${e ? escapeHtml(e.initials) : "<span class='muted'>—</span>"}</td>
+      <td class="right">${e ? e.score : "<span class='muted'>—</span>"}</td>
+    `;
+                lbBody.appendChild(tr);
+            }
+        }
+        function addToLB(initials, score) {
+            const entries = loadLB();
+            entries.push({ initials, score, ts: Date.now() });
+            entries.sort((a, b) => b.score - a.score || a.ts - b.ts);
+            saveLB(entries.slice(0, 50));
+            renderLB();
+            const idx = entries.findIndex(x => x.initials === initials && x.score === score);
+            return idx >= 0 ? idx + 1 : null;
+        }
+
+        /* =========================
+           GAME STATE
+        ========================= */
+        let score = 0;
+        let roundLeft = ROUND_SECONDS;
+        let roundTimer = null;
+
+        let guessLeft = GUESS_SECONDS;
+        let guessTimer = null;
+
+        let currentQ = null;
+        let answered = false;
+
+        let runQueue = []; // 10 unique guns for this run (no repeats)
+        let queueIndex = 0;
+
+        let audioEl = null;
+        let isPlayingSound = false;
+        let playbackTimeout = null;
+
+        /* WebAudio (frequency visualizer) */
+        let audioCtx = null;
+        let analyser = null;
+        let sourceNode = null;
+        let rafId = null;
+
+        /* =========================
+           START → COUNTDOWN → RUN
+        ========================= */
+        function bootStart() {
+            ensureAudioEngine();
+
+            startWrap.style.display = "none";
+            countdownWrap.style.display = "flex";
+            questionWrap.style.display = "none";
+            vizWrap.style.display = "none";
+            toast("");
+
+            score = 0;
+            roundLeft = ROUND_SECONDS;
+            updateHud();
+
+            runCountdown(3, () => {
+                countdownWrap.style.display = "none";
+                startRun();
+            });
+        }
+
+        function runCountdown(n, done) {
+            let t = n;
+            countNumEl.textContent = t.toString();
+            const tick = () => {
+                if (t <= 1) {
+                    countNumEl.textContent = "GO!";
+                    countNumEl.style.animation = "none"; void countNumEl.offsetWidth; countNumEl.style.animation = "";
+                    setTimeout(() => done(), 450);
+                    return;
+                }
+                t -= 1;
+                countNumEl.textContent = t.toString();
+                countNumEl.style.animation = "none"; void countNumEl.offsetWidth; countNumEl.style.animation = "";
+                setTimeout(tick, 700);
+            };
+            setTimeout(tick, 700);
+        }
+
+        function startRun() {
+            cleanupAll();
+
+            // IMPORTANT: Pick 10 UNIQUE guns using proper shuffle
+            // Create a shuffled copy and take first 10
+            runQueue = shuffle(gunSoundBank.slice()).slice(0, SOUNDS_PER_RUN);
+            queueIndex = 0;
+
+            debug(`Run queue: ${runQueue.map(g => g.label).join(', ')}`);
+
+            // Preload all 10 sounds
+            preloadRun(runQueue);
+
+            score = 0;
+            roundLeft = ROUND_SECONDS;
+            updateHud();
+
+            roundTimer = setInterval(() => {
+                roundLeft = Math.max(0, roundLeft - 0.25);
+                updateHud();
+                if (roundLeft <= 0) {
+                    endRun("TIME'S UP");
+                }
+            }, 250);
+
+            nextQuestion();
+        }
+
+        function endRun(reason) {
+            cleanupAll();
+            showEnd(reason);
+        }
+
+        function cleanupAll() {
+            if (roundTimer) clearInterval(roundTimer);
+            if (guessTimer) clearInterval(guessTimer);
+            if (playbackTimeout) clearTimeout(playbackTimeout);
+
+            roundTimer = null;
+            guessTimer = null;
+            playbackTimeout = null;
+
+            stopVisualizer();
+            stopAudio();
+
+            answered = false;
+            isPlayingSound = false;
+        }
+
+        /* =========================
+           QUESTIONS (10 unique)
+        ========================= */
+        function nextQuestion() {
+            if (roundLeft <= 0) return;
+
+            // Check if we've completed all 10 questions
+            if (queueIndex >= runQueue.length) {
+                endRun("RUN COMPLETE");
+                return;
+            }
+
+            answered = false;
+            const correctGun = runQueue[queueIndex];
+            currentQ = makeQuestionFrom(correctGun);
+
+            debug(`Q${queueIndex + 1}/10: ${correctGun.label}`);
+
+            queueIndex += 1;
+            toast("");
+
+            showPlayingUI();
+
+            // Play the sound with robust error handling
+            playSoundWithRetry(currentQ.file, 3);
+        }
+
+        function makeQuestionFrom(correct) {
+            // Get 3 random wrong answers that are NOT the correct answer
+            const availableDecoys = gunSoundBank.filter(g => g.id !== correct.id);
+            const decoys = shuffle(availableDecoys).slice(0, 3);
+
+            const choices = shuffle([correct, ...decoys]).map(x => x.label);
+
+            return {
+                correctLabel: correct.label,
+                correctId: correct.id,
+                file: correct.file,
+                choices
+            };
+        }
+
+        /* UI states */
+        function showPlayingUI() {
+            vizLabel.textContent = "LISTEN…";
+            vizWrap.style.display = "flex";
+            questionWrap.style.display = "none";
+            startWrap.style.display = "none";
+            countdownWrap.style.display = "none";
+        }
+
+        function showGuessUI() {
+            vizWrap.style.display = "none";
+            questionWrap.style.display = "flex";
+
+            guessLeft = GUESS_SECONDS;
+            guessTimeEl.textContent = guessLeft.toString();
+
+            renderChoices(currentQ.choices);
+
+            replayBtn.disabled = false;
+            startGuessTimer();
+        }
+
+        /* =========================
+           GUESS TIMER (4 seconds)
+        ========================= */
+        function startGuessTimer() {
+            if (guessTimer) clearInterval(guessTimer);
+
+            guessLeft = GUESS_SECONDS;
+            guessTimeEl.textContent = guessLeft.toString();
+
+            guessTimer = setInterval(() => {
+                guessLeft -= 0.25;
+                const shown = Math.max(0, Math.ceil(guessLeft));
+                guessTimeEl.textContent = shown.toString();
+
+                if (guessLeft <= 0) {
+                    clearInterval(guessTimer);
+                    guessTimer = null;
+
+                    if (!answered) {
+                        answered = true;
+                        toast(`TOO SLOW! It was ${currentQ.correctLabel}`, "bad");
+                        lockChoices(currentQ.correctLabel, null);
+                        setTimeout(nextQuestion, 1200);
+                    }
+                }
+            }, 250);
+        }
+
+        /* =========================
+           CHOICES
+        ========================= */
+        function renderChoices(choices) {
+            answersEl.innerHTML = "";
+            choices.forEach(label => {
+                const b = document.createElement("button");
+                b.textContent = label;
+                b.addEventListener("click", () => choose(label, b));
+                answersEl.appendChild(b);
+            });
+        }
+
+        function choose(label, btn) {
+            if (answered) return;
+            answered = true;
+
+            if (guessTimer) {
+                clearInterval(guessTimer);
+                guessTimer = null;
+            }
+
+            const correct = (label === currentQ.correctLabel);
+
+            if (correct) {
+                const speedBonus = Math.max(0, Math.floor(40 * (guessLeft / GUESS_SECONDS)));
+                const gained = 100 + speedBonus;
+                score += gained;
+                toast(`CORRECT! +${gained}`, "good");
+            } else {
+                toast(`WRONG! It was ${currentQ.correctLabel}`, "bad");
+            }
+
+            updateHud();
+            lockChoices(currentQ.correctLabel, btn);
+            setTimeout(nextQuestion, 1200);
+        }
+
+        function lockChoices(correctLabel, clickedBtn) {
+            const btns = [...answersEl.querySelectorAll("button")];
+            btns.forEach(b => {
+                b.disabled = true;
+                const txt = b.textContent;
+                if (txt === correctLabel) {
+                    b.style.borderColor = "rgba(43,212,165,.70)";
+                    b.style.background = "rgba(43,212,165,.18)";
+                }
+                if (clickedBtn && b === clickedBtn && txt !== correctLabel) {
+                    b.style.borderColor = "rgba(255,92,122,.70)";
+                    b.style.background = "rgba(255,92,122,.16)";
+                }
+            });
+        }
+
+        /* =========================
+           AUDIO ENGINE - SIMPLIFIED & MORE RELIABLE
+        ========================= */
+        function ensureAudioEngine() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.82;
+        }
+
+        // Simple preload - don't cache, just hint to browser
+        function preloadRun(gunList) {
+            debug(`Preloading ${gunList.length} sounds...`);
+            gunList.forEach(g => {
+                const link = document.createElement('link');
+                link.rel = 'preload';
+                link.as = 'audio';
+                link.href = g.file;
+                document.head.appendChild(link);
+            });
+        }
+
+        function playSoundWithRetry(filepath, retriesLeft) {
+            if (isPlayingSound) {
+                debug("Already playing, skipping");
+                return;
+            }
+
+            isPlayingSound = true;
+            replayBtn.disabled = true;
+
+            // CRITICAL FIX: Always create fresh Audio element to avoid stuck state
+            const audio = new Audio();
+            audio.preload = "auto";
+            audio.src = filepath;
+            audioEl = audio;
+
+            // Resume audio context if suspended
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume().catch(e => debug(`Resume ctx error: ${e.message}`));
+            }
+
+            // Connect visualizer
+            try {
+                connectVisualizer(audio);
+                startVisualizer();
+            } catch (e) {
+                debug(`Viz error: ${e.message}`);
+            }
+
+            let hasStarted = false;
+            let cleanedUp = false;
+
+            const cleanup = () => {
+                if (cleanedUp) return;
+                cleanedUp = true;
+
+                if (playbackTimeout) clearTimeout(playbackTimeout);
+                playbackTimeout = null;
+
+                audio.onended = null;
+                audio.onerror = null;
+                audio.onplaying = null;
+                audio.onloadeddata = null;
+            };
+
+            // Safety timeout - if audio doesn't start within 5 seconds, skip it
+            playbackTimeout = setTimeout(() => {
+                if (!hasStarted && isPlayingSound) {
+                    debug("Timeout - audio took too long");
+                    cleanup();
+                    isPlayingSound = false;
+                    stopVisualizer();
+
+                    if (retriesLeft > 0) {
+                        debug(`Retrying after timeout (${retriesLeft} left)`);
+                        setTimeout(() => playSoundWithRetry(filepath, retriesLeft - 1), 300);
+                    } else {
+                        toast("Audio timeout - skipping", "bad");
+                        setTimeout(nextQuestion, 800);
+                    }
+                }
+            }, MAX_AUDIO_WAIT);
+
+            audio.onended = () => {
+                debug("Sound ended normally");
+                cleanup();
+                isPlayingSound = false;
+                stopVisualizer();
+                showGuessUI();
+            };
+
+            audio.onerror = (e) => {
+                debug(`Audio error: ${e.type || 'unknown'}`);
+                cleanup();
+
+                if (retriesLeft > 0 && !hasStarted) {
+                    debug(`Retrying after error (${retriesLeft} left)`);
+                    isPlayingSound = false;
+                    setTimeout(() => playSoundWithRetry(filepath, retriesLeft - 1), 300);
+                } else {
+                    debug("Out of retries");
+                    isPlayingSound = false;
+                    stopVisualizer();
+                    toast("Audio failed - skipping", "bad");
+                    setTimeout(nextQuestion, 800);
+                }
+            };
+
+            audio.onplaying = () => {
+                hasStarted = true;
+                debug("Audio started playing");
+            };
+
+            // Try to play as soon as some data is loaded
+            audio.onloadeddata = () => {
+                if (hasStarted) return;
+
+                debug("Data loaded, attempting play");
+                const playPromise = audio.play();
+
+                if (playPromise) {
+                    playPromise
+                        .then(() => {
+                            debug("Play succeeded");
+                            hasStarted = true;
+                        })
+                        .catch(err => {
+                            debug(`Play rejected: ${err.message}`);
+                            audio.onerror({ type: 'play-rejected' });
+                        });
+                }
+            };
+
+            // Start loading
+            try {
+                audio.load();
+            } catch (e) {
+                debug(`Load error: ${e.message}`);
+                audio.onerror({ type: 'load-error' });
+            }
+        }
+
+        function stopAudio() {
+            if (playbackTimeout) {
+                clearTimeout(playbackTimeout);
+                playbackTimeout = null;
+            }
+
+            if (!audioEl) return;
+
+            try {
+                audioEl.pause();
+                audioEl.currentTime = 0;
+                audioEl.onended = null;
+                audioEl.onerror = null;
+                audioEl.onplaying = null;
+                audioEl.onloadeddata = null;
+                audioEl.src = ''; // Release the resource
+            } catch (e) {
+                debug(`Stop error: ${e.message}`);
+            }
+
+            audioEl = null;
+            isPlayingSound = false;
+        }
+
+        function connectVisualizer(audioElement) {
+            try {
+                if (sourceNode) sourceNode.disconnect();
+            } catch (e) { }
+
+            try {
+                sourceNode = audioCtx.createMediaElementSource(audioElement);
+                sourceNode.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            } catch (e) {
+                debug(`Visualizer connection error: ${e.message}`);
+            }
+        }
+
+        /* Visualizer drawing */
+        function startVisualizer() {
+            stopVisualizer();
+            const buffer = new Uint8Array(analyser.frequencyBinCount);
+
+            const draw = () => {
+                rafId = requestAnimationFrame(draw);
+                analyser.getByteFrequencyData(buffer);
+
+                const w = vizCanvas.width;
+                const h = vizCanvas.height;
+
+                vctx.clearRect(0, 0, w, h);
+
+                // background
+                vctx.fillStyle = "rgba(255,255,255,0.05)";
+                vctx.fillRect(0, 0, w, h);
+
+                const barCount = 46;
+                const gap = 8;
+                const barW = Math.floor((w - gap * (barCount + 1)) / barCount);
+                const baseY = h - 24;
+
+                // Cloud9 blue glow
+                vctx.shadowColor = "rgba(0,163,255,0.45)";
+                vctx.shadowBlur = 16;
+
+                for (let i = 0; i < barCount; i++) {
+                    const idx = Math.floor((i / barCount) * buffer.length);
+                    const v = buffer[idx] / 255;
+                    const barH = Math.max(10, Math.floor(v * (h - 60)));
+
+                    const x = gap + i * (barW + gap);
+                    const y = baseY - barH;
+
+                    // Cloud9 blue bars with alpha based on amplitude
+                    const alpha = 0.28 + (v * 0.60);
+                    vctx.fillStyle = `rgba(0,163,255,${alpha.toFixed(3)})`;
+                    roundRect(vctx, x, y, barW, barH, 10);
+                    vctx.fill();
+                }
+
+                vctx.shadowBlur = 0;
+            };
+
+            rafId = requestAnimationFrame(draw);
+        }
+
+        function stopVisualizer() {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = null;
+            try { vctx.clearRect(0, 0, vizCanvas.width, vizCanvas.height); } catch (e) { }
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            const rr = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + rr, y);
+            ctx.arcTo(x + w, y, x + w, y + h, rr);
+            ctx.arcTo(x + w, y + h, x, y + h, rr);
+            ctx.arcTo(x, y + h, x, y, rr);
+            ctx.arcTo(x, y, x + w, y, rr);
+            ctx.closePath();
+        }
+
+        /* Replay button */
+        replayBtn.addEventListener("click", () => {
+            if (!currentQ || isPlayingSound) return;
+
+            debug("Replaying sound");
+            showPlayingUI();
+
+            // Don't reset guess timer, just replay the sound
+            playSoundWithRetry(currentQ.file, 2);
+        });
+
+        /* Quit */
+        quitBtn.addEventListener("click", () => endRun("ENDED EARLY"));
+
+        /* Space = replay (optional) */
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space") {
+                e.preventDefault();
+                if (questionWrap.style.display !== "none" && !replayBtn.disabled && !isPlayingSound) {
+                    replayBtn.click();
+                }
+            }
+            if (endOverlay.style.display === "flex" && e.key === "Enter") {
+                saveBtn.click();
+            }
+        });
+
+        /* =========================
+           END SCREEN + RANK
+        ========================= */
+        function showEnd(reason) {
+            finalScoreEl.textContent = score.toString();
+            finalMetaEl.textContent = `${reason} • Save to local leaderboard`;
+
+            initialsEl.value = "";
+            rankLine.style.display = "none";
+            rankLine.textContent = "";
+
+            endOverlay.style.display = "flex";
+            initialsEl.focus();
+        }
+
+        saveBtn.addEventListener("click", () => {
+            const raw = (initialsEl.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+            if (raw.length < 1) {
+                alert("Enter at least 1 character for initials.");
+                initialsEl.focus();
+                return;
+            }
+            const initials = raw.slice(0, 3);
+
+            const rank = addToLB(initials, score);
+            rankLine.style.display = "";
+            rankLine.textContent = rank ? `Saved! Your rank: #${rank}` : "Saved!";
+        });
+
+        playAgainBtn.addEventListener("click", () => {
+            endOverlay.style.display = "none";
+            bootStart();
+        });
+
+        endOverlay.addEventListener("click", (e) => {
+            if (e.target === endOverlay) {
+                endOverlay.style.display = "none";
+                startWrap.style.display = "flex";
+                vizWrap.style.display = "none";
+                questionWrap.style.display = "none";
+                countdownWrap.style.display = "none";
+            }
+        });
+
+        /* =========================
+           HUD + UTIL
+        ========================= */
+        function updateHud() {
+            roundTimeEl.textContent = `${Math.ceil(roundLeft)}s`;
+            scoreEl.textContent = score.toString();
+        }
+
+        function toast(msg, type) {
+            toastEl.textContent = msg || "";
+            toastEl.className = "toast" + (type ? (" " + type) : "");
+        }
+
+        function shuffle(arr) {
+            const a = arr.slice();
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
+        }
+
+        /* init */
+        renderLB();
+        updateHud();
+    </script>
+</body>
+
+</html>
